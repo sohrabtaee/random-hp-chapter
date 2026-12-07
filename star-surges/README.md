@@ -8,7 +8,7 @@ A weekly GitHub Action (`.github/workflows/star-surges.yml`, Mondays 04:17 UTC) 
   - Repos created inside the window: gain = total.
   - Repos with no total in that snapshot: the stars of the last 7 full UTC days are summed from GitHub's daily star history (`GET /repos/{owner}/{repo}/stargazers/history`; window in `history_window`). The old stargazer list with `starredAt` can't be used: since June 2026 GitHub only shows it to a repo's admins and collaborators.
   - Only if the API budget runs out (or the history call fails for a repo) is a gain estimated from GH Archive; those rows have `"method": "estimate"`.
-- **Snapshots:** each run saves the totals it looked up; snapshots older than 21 days are deleted. `snapshots/2026-12-07-page.json` was seeded once from the totals embedded in the results page (taken 2026-12-07 10:09 UTC), so the first scheduled run on 2026-12-14 can already compute exact gains.
+- **Snapshots:** each run saves the totals it looked up (from the GitHub API only); snapshots older than 21 days are deleted. A first run on 2026-12-07 saved `snapshots/2026-12-07.json`, so the scheduled run on 2026-12-14 compares against it. Repos not in that snapshot get their gain from the star history.
 - **Optional:** add a `STARS_TOKEN` secret (a fine-grained PAT with public read access) to raise the API budget above `GITHUB_TOKEN`'s 1,000 per hour.
 
 The schedule only fires once the workflow is on the default branch (`main`). Run it by hand from the Actions tab (**GitHub star surges → Run workflow**).

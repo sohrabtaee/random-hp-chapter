@@ -7,8 +7,7 @@ Runs in GitHub Actions (see .github/workflows/star-surges.yml). Writes:
 How it works:
   1. GH Archive (sampled star events) is scanned for the past 168 hours to find surging repos.
   2. Exact totals, creation dates, language etc. come from the GitHub GraphQL API.
-  3. Weekly gain = total now - total in the snapshot taken 6-8 days ago (by this script, or seeded
-     from the results page). The window reported in result.json is the true interval between the two.
+  3. Weekly gain = total now - total in the snapshot taken 6-8 days ago by this script. The window reported in result.json is the true interval between the two.
      For a repo created inside the window, gain = total.
      For a repo with no snapshot from last week, the stars given in the last 7 full UTC days are
      summed from GitHub's daily star history (REST GET /repos/{o}/{r}/stargazers/history), within an
