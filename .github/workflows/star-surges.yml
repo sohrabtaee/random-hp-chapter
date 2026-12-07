@@ -33,4 +33,9 @@ jobs:
           git add star-surges/result.json star-surges/snapshots
           git diff --cached --quiet && exit 0
           git commit -m "Star surges: week ending $(date -u +%Y-%m-%d)"
-          git push
+          # the branch may have moved during the run: rebase onto it and retry the push
+          for i in 1 2 3 4; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 15))
+          done
+          exit 1
