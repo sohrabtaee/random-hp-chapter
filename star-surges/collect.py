@@ -338,7 +338,8 @@ for r in repos.values():
 ranked = sorted([r for r in repos.values() if r["gain"] >= 1000], key=lambda r: -r["gain"])
 rows = [r for r in ranked if not r["repeat"]]
 repeats = [r for r in ranked if r["repeat"]]
-for r in ranked:
+for i, r in enumerate(ranked, 1):
+    r["rank"] = i  # overall rank among all 1,000+ repos, repeats included
     del r["repeat"]
 
 # ---------- outputs ----------
