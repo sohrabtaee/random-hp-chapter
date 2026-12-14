@@ -1,6 +1,6 @@
 # Star surges
 
-A weekly GitHub Action (`.github/workflows/star-surges.yml`, Mondays 04:17 UTC) finds the repositories that gained 1,000+ stars in the past week and commits `result.json` here. A scheduled Claude task reads that file to update the results page.
+A weekly GitHub Action (`.github/workflows/star-surges.yml`, Mondays 04:17 UTC, with backup runs at 05:37 and 06:43 that skip themselves if the week's results already exist) finds the repositories that gained 1,000+ stars in the past week and commits `result.json` here. A scheduled Claude task reads that file to update the results page.
 
 - **Discovery:** GH Archive's sampled star events point to which repos are surging.
 - **Star counts:** these come from the official GitHub API, using the workflow's own `GITHUB_TOKEN`.

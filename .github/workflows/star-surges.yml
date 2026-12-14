@@ -2,7 +2,12 @@ name: GitHub star surges
 
 on:
   schedule:
-    - cron: "17 4 * * 1"   # Mondays 04:17 UTC, ahead of the weekly results-page update
+    # Mondays, ahead of the weekly results-page update at 07:47 UTC. GitHub's schedules are best-effort and
+    # a run can be dropped (2026-12-14's 04:17 run never started), so two backups follow; each skips itself
+    # if this week's results already exist.
+    - cron: "17 4 * * 1"
+    - cron: "37 5 * * 1"
+    - cron: "43 6 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -18,15 +23,31 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Skip a backup run if this week's results already exist
+        id: check
+        if: github.event_name == 'schedule'
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime as dt, json
+          try:
+              t = dt.datetime.fromisoformat(json.load(open("star-surges/result.json"))["generated_at"])
+              fresh = dt.datetime.now(dt.timezone.utc) - t < dt.timedelta(hours=20)
+          except Exception:
+              fresh = False
+          print(f"skip={'true' if fresh else 'false'}")
+          PY
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
         with:
           python-version: "3.12"
       - name: Collect weekly star gains
+        if: steps.check.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STARS_TOKEN: ${{ secrets.STARS_TOKEN }}   # optional PAT, raises the API budget
         run: python3 -I star-surges/collect.py
       - name: Commit results
+        if: steps.check.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
