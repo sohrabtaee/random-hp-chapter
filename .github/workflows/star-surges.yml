@@ -1,9 +1,13 @@
 name: GitHub star surges
 
+# No schedule: the weekly page update starts this run itself, waits for it, and retries if it fails.
 on:
-  schedule:
-    - cron: "17 4 * * 1"   # Mondays 04:17 UTC, ahead of the weekly results-page update
   workflow_dispatch:
+    inputs:
+      previous_shown:
+        description: "Repos shown on last week's page (owner/name, separated by spaces or commas). They are left out of this week's list."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -25,6 +29,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STARS_TOKEN: ${{ secrets.STARS_TOKEN }}   # optional PAT, raises the API budget
+          PREVIOUS_SHOWN: ${{ inputs.previous_shown }}
         run: python3 -I star-surges/collect.py
       - name: Commit results
         run: |

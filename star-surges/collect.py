@@ -2,6 +2,7 @@
 
 Runs in GitHub Actions (see .github/workflows/star-surges.yml). Writes:
   star-surges/result.json               every repo that gained 1,000+ stars in the past ~7 days
+                                        (repos shown on last week's page go to "repeats", not "rows")
   star-surges/snapshots/YYYY-MM-DD.json exact star totals for every repo looked up this run
 
 How it works:
@@ -301,10 +302,45 @@ for r in sorted(to_count, key=lambda r: -r["gain"]):
     failed_in_a_row = 0
     r["gain"], r["method"] = c, "exact"
     counted += 1
+
+
+# ---------- no repeats: drop repos shown on last week's page ----------
+# Last week's page showed a top 10 plus up to 5 personal picks. Those repos are left out of this
+# week's ranked list, so the page's top 10 and its picks are filled by the next ranked repos.
+# Sources, all combined:
+#   - PREVIOUS_SHOWN (workflow input): every repo last week's page showed, as the page update passes it.
+#   - The top 10 of the previous result.json, if it is 3-10 days old (that was last week's top 10).
+#   - If the previous result.json is from this same week (a rerun), its own exclusion list is reused.
+REPO_NAME = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+TOP_N = 10
+
+
+def load_previous_shown():
+    shown = {n for n in re.split(r"[\s,]+", os.environ.get("PREVIOUS_SHOWN", "")) if REPO_NAME.match(n)}
+    try:
+        old = json.load(open(os.path.join(HERE, "result.json")))
+        age = now - dt.datetime.fromisoformat(old["generated_at"])
+    except (OSError, ValueError, KeyError):
+        return shown
+    if age < dt.timedelta(days=3):  # a rerun this week: keep the list that run used
+        shown |= set(old.get("previous_shown", []))
+    elif age <= dt.timedelta(days=10):
+        shown |= {r["repo"] for r in old.get("rows", [])[:TOP_N]}
+    return shown
+
+
+previous_shown = sorted(load_previous_shown(), key=str.lower)
+prev_lower = {n.lower() for n in previous_shown}
 for r in repos.values():
     r["new"] = ts(r["created"]) >= now - dt.timedelta(days=30)
+    r["repeat"] = bool(r["aliases"] & prev_lower)  # aliases also catch a repo renamed since last week
     del r["aliases"]
-rows = sorted([r for r in repos.values() if r["gain"] >= 1000], key=lambda r: -r["gain"])
+ranked = sorted([r for r in repos.values() if r["gain"] >= 1000], key=lambda r: -r["gain"])
+rows = [r for r in ranked if not r["repeat"]]
+repeats = [r for r in ranked if r["repeat"]]
+for i, r in enumerate(ranked, 1):
+    r["rank"] = i  # overall rank among all 1,000+ repos, repeats included
+    del r["repeat"]
 
 # ---------- outputs ----------
 os.makedirs(SNAP_DIR, exist_ok=True)
@@ -322,10 +358,11 @@ json.dump(dict(generated_at=now.isoformat(), window_start=since.isoformat(), win
                factor=round(factor, 1), prev_used=bool(prev), prev_taken_at=(prev or {}).get("taken_at"),
                history_window=[day_start.isoformat(), day_end.isoformat()],
                counted_exactly=counted, missing_hours=missing, snapshot=f"snapshots/{snap_name}",
-               count=len(rows), rows=rows),
+               count=len(ranked), previous_shown=previous_shown, repeats=repeats, rows=rows),
           open(os.path.join(HERE, "result.json"), "w"), indent=1)
 n_est = sum(r["method"] == "estimate" for r in rows)
-print(f"{len(rows)} repos gained 1,000+ stars; {len(rows) - n_est} exact, {n_est} estimated; "
+print(f"{len(ranked)} repos gained 1,000+ stars; {len(repeats)} left out as shown last week; "
+      f"{len(rows)} ranked; {len(rows) - n_est} exact, {n_est} estimated; "
       f"snapshot from last week: {prev['taken_at'] if prev else 'none'}; counted from star history: {counted}; "
       f"GraphQL points left: {budget['remaining']}; REST requests left: {rest_budget['remaining']}")
 for r in rows[:10]:
